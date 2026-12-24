@@ -32,7 +32,7 @@ button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:v
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,33vw,500px)}
 #stage{position:relative;min-height:0;min-width:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#hint{position:absolute;left:14px;bottom:12px;padding:2px 8px;border-radius:6px;background:var(--bg);margin:0;color:var(--sub);font-size:15px;pointer-events:none}
+#hint{position:absolute;left:14px;max-width:calc(100% - 28px);bottom:12px;padding:2px 8px;border-radius:6px;background:var(--bg);margin:0;color:var(--sub);font-size:15px;pointer-events:none}
 aside{background:var(--panel);border-left:1px solid var(--line);padding:28px;overflow:auto;
   display:flex;flex-direction:column;gap:20px}
 h1{font-size:clamp(25px,2.3vw,36px);line-height:1.3;margin:0;text-wrap:balance}
@@ -55,6 +55,7 @@ nav{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--
   html,body{height:auto}
   main{display:block}
   #stage{height:56vh}
+  #hint{font-size:13px;bottom:2px;padding:0 6px}
   aside{border-left:0;border-top:1px solid var(--line);padding:20px}
   nav{position:sticky;bottom:0;padding:10px 12px}
   #steps{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:4px}
@@ -75,6 +76,7 @@ nav{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--
     <p id="calc" class="num"></p>
     <div class="tools">
       <button id="hide" aria-pressed="false">답 가리기</button>
+      <button id="lift" aria-pressed="false" hidden>높이(z) 조절</button>
       <button id="reset">처음 값으로</button>
       <button id="theme" aria-pressed="false">어두운 화면</button>
       <button id="full">전체 화면</button>
@@ -107,7 +109,7 @@ const SCENES = [
   {tab:"3차원", title:"3차원에서는 부피", m:[[1,0,0],[0,1,0],[0,0,1]],
    text:"열이 세 개면 화살표도 세 개입니다. 세 화살표가 만드는 정육면체의 부피는 1이고, 행렬식도 1입니다."},
   {tab:"평행육면체", title:"상자가 기울어지면", m:[[2,1,0],[-1,1,1],[0,0,2]],
-   text:"정육면체가 평행육면체로 바뀝니다. 부피는 6, 행렬식도 6입니다. 그림을 끌어 여러 방향에서 살펴보세요."},
+   text:"정육면체가 평행육면체로 바뀝니다. 부피는 6, 행렬식도 6입니다. 화살표 끝을 끌어 상자를 바꾸고, 빈 곳을 끌어 돌려 보세요."},
   {tab:"납작한 상자", title:"세 화살표가 한 평면에 놓이면", m:[[2,0,2],[0,2,2],[1,1,2]],
    text:"셋째 열이 첫째 열과 둘째 열의 합입니다. 세 화살표가 한 평면에 놓여 부피가 0이 되고, 세 열은 일차종속입니다."}
 ];
@@ -115,7 +117,7 @@ const SCENES = [
 const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
 const LIMIT = 9;
-let idx = 0, M = [], shown = [], anim = null, drag = null, hidden = false;
+let idx = 0, M = [], shown = [], anim = null, drag = null, hidden = false, lift = false;
 let az = -0.95, el = 0.42, view = null, raf = 0, last = 0, ease = 1, C = {};
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -195,7 +197,8 @@ function setScene(k, instant){
   }
   M = copy(s.m);
   $("title").textContent = s.title; $("text").textContent = s.text;
-  $("hint").textContent = n === 2 ? "화살표 끝을 끌면 행렬이 바뀝니다" : "그림을 끌면 돌아갑니다";
+  $("hint").textContent = n === 2 ? "화살표 끝을 끌면 행렬이 바뀝니다" : hint3();
+  $("lift").hidden = n === 2;
   buildMatrix();
   [...$("steps").children].forEach((b,i) => {
     b.setAttribute("aria-pressed", i === idx);
@@ -343,7 +346,10 @@ function draw3(W,H){
   const depth=f=>f.reduce((s,p)=>s+rot(p)[2],0);
   faces.sort((f,g)=>depth(g)-depth(f)).forEach(f=>poly(f.map(P),color,.17,color,2));
   [[a,C.v1],[b,C.v2],[c,C.v3]].map(([v,k])=>({v,k,d:rot(v)[2]})).sort((p,q)=>q.d-p.d).forEach(({v,k})=>{
-    arrow(P(O),P(v),k);
+    if (Math.abs(v[2]) > .01){                     // 바닥까지 내린 점선
+      line(P(v),P([v[0],v[1],0]),k,1.5,[5,5]); line(P(O),P([v[0],v[1],0]),k,1.5,[5,5]);
+    }
+    arrow(P(O),P(v),k); poly(circle(P(v),7),C.bg,1,k,3);
     const o=P(O), p=P(v), L=Math.hypot(p[0]-o[0],p[1]-o[1])||1;
     label(vecText(v),[p[0]+(p[0]-o[0])/L*48,p[1]+(p[1]-o[1])/L*26],k,18);
   });
@@ -355,10 +361,23 @@ function draw3(W,H){
 }
 
 /* ---------- 조작 ---------- */
+const hint3 = () => (lift ? "화살표 끝을 끌면 위아래(z)로 움직입니다" : "화살표 끝을 끌면 x, y가 바뀝니다 (Shift: 높이)") + " · 빈 곳을 끌면 돌아갑니다";
+const snap = v => Math.max(-LIMIT, Math.min(LIMIT, Math.round(v*2)/2));
+/* 화면에서 끈 거리를 바닥 평면(x, y) 또는 높이(z)의 변화로 바꾼다 */
+function move3(v, dx, dy, up){
+  const du = dx/view.s, dv = -dy/view.s;
+  if (up) return [v[0], v[1], snap(v[2] + dv/Math.max(.25, Math.cos(el)))];
+  const sn = Math.sin(el), dw = dv/(Math.abs(sn) < .25 ? (sn < 0 ? -.25 : .25) : sn);
+  return [snap(v[0] + du*Math.cos(az) + dw*Math.sin(az)), snap(v[1] - du*Math.sin(az) + dw*Math.cos(az)), v[2]];
+}
 cv.addEventListener("pointerdown", e => {
   const x=e.offsetX, y=e.offsetY;
-  if (M.length === 3) drag={kind:"orbit",x,y};
-  else {
+  if (M.length === 3){
+    const r0=[0,1,2].map(j=>{const q=rot(col(shown,j)); return Math.hypot(cv.clientWidth/2+(q[0]-view.x)*view.s-x, cv.clientHeight/2-(q[1]-view.y)*view.s-y);});
+    const j=r0.indexOf(Math.min(...r0));
+    if (document.activeElement) document.activeElement.blur();
+    drag = r0[j] < 32 ? {kind:"tip",j,x,y,v:col(M,j),up:lift||e.shiftKey} : {kind:"orbit",x,y};
+  } else {
     const W=cv.clientWidth, H=cv.clientHeight;
     const ds=[0,1].map(j=>{const v=col(shown,j); return Math.hypot(W/2+(v[0]-view.x)*view.s-x, H/2-(v[1]-view.y)*view.s-y);});
     const j = ds[1] < ds[0] ? 1 : 0;
@@ -374,8 +393,11 @@ cv.addEventListener("pointermove", e => {
     az += (e.offsetX-drag.x)*.01; el = Math.max(-.2, Math.min(1.45, el+(e.offsetY-drag.y)*.01));
     drag.x=e.offsetX; drag.y=e.offsetY; draw(); return;
   }
-  const snap = v => Math.max(-LIMIT, Math.min(LIMIT, Math.round(v*2)/2));
   const next = copy(M);
+  if (M.length === 3){
+    move3(drag.v, e.offsetX-drag.x, e.offsetY-drag.y, drag.up).forEach((t,i) => next[i][drag.j] = t);
+    go(next, 0); syncInputs(); return;
+  }
   next[0][drag.j] = snap(view.x+(e.offsetX-cv.clientWidth/2)/view.s);
   next[1][drag.j] = snap(view.y-(e.offsetY-cv.clientHeight/2)/view.s);
   go(next, 0); syncInputs();
@@ -388,6 +410,7 @@ $("next").onclick = () => setScene(idx+1);
 $("reset").onclick = () => { go(copy(SCENES[idx].m), 500); syncInputs(); };
 function toggleHide(){ hidden=!hidden; $("hide").setAttribute("aria-pressed",hidden); $("hide").textContent=hidden?"답 보기":"답 가리기"; updatePanel(); draw(); }
 $("hide").onclick = toggleHide;
+$("lift").onclick = () => { lift=!lift; $("lift").setAttribute("aria-pressed",lift); $("hint").textContent=hint3(); };
 $("theme").onclick = () => {
   const dark = document.documentElement.dataset.theme !== "dark";
   document.documentElement.dataset.theme = dark ? "dark" : "light";

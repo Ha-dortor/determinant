@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>행렬식은 넓이다</title>
+<meta name="description" content="행렬식을 넓이와 부피로 이해하는 수업용 시각화">
+<style>
+:root{
+  --bg:#f5f7f6; --panel:#ffffff; --ink:#17252d; --sub:#566670; --line:#d3dbdd;
+  --grid:#dde4e5; --axis:#8b999f; --warp:#b9c6ca;
+  --v1:#1b5fcc; --v2:#cc3d2a; --v3:#17835a;
+  --pos:#e0a100; --postext:#8a6100; --neg:#8a4fc4; --focus:#1b5fcc;
+}
+:root[data-theme="dark"]{
+  --bg:#101a20; --panel:#18252c; --ink:#edf3f4; --sub:#a3b3ba; --line:#30414a;
+  --grid:#22323a; --axis:#71838c; --warp:#3f545e;
+  --v1:#7fb0ff; --v2:#ff8d78; --v3:#62d3a2;
+  --pos:#f2c14a; --postext:#f2c14a; --neg:#c39af0; --focus:#7fb0ff;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);display:flex;flex-direction:column;
+  font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;
+  line-height:1.6;word-break:keep-all}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);
+  border-radius:8px;padding:8px 14px;cursor:pointer;min-height:42px}
+button:hover{border-color:var(--sub)}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,33vw,500px)}
+#stage{position:relative;min-height:0;min-width:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hint{position:absolute;left:14px;bottom:12px;padding:2px 8px;border-radius:6px;background:var(--bg);margin:0;color:var(--sub);font-size:15px;pointer-events:none}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:28px;overflow:auto;
+  display:flex;flex-direction:column;gap:20px}
+h1{font-size:clamp(25px,2.3vw,36px);line-height:1.3;margin:0;text-wrap:balance}
+#text{margin:0;font-size:clamp(17px,1.35vw,21px)}
+.num{font-family:"STIX Two Text","Times New Roman",serif;font-variant-numeric:tabular-nums}
+#eq{display:flex;align-items:center;gap:10px;font-size:clamp(25px,2.2vw,36px)}
+#eq>*{flex:none}
+#matrix{display:grid;gap:4px;padding:4px 8px;border:solid var(--ink);border-width:0 2px;border-radius:12px}
+#matrix input{width:1.75em;height:1.5em;font:inherit;text-align:center;background:transparent;
+  border:1px solid transparent;border-radius:6px;padding:0;-moz-appearance:textfield;appearance:textfield}
+#matrix input:hover{border-color:var(--line)}
+#matrix input::-webkit-inner-spin-button{display:none}
+#det{font-weight:700}
+#calc{margin:0;font-size:clamp(17px,1.3vw,21px);color:var(--sub);overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+nav{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--panel);border-top:1px solid var(--line)}
+#steps{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+#steps button{padding:4px 12px;min-height:38px;font-size:15px}
+@media (max-width:820px){
+  html,body{height:auto}
+  main{display:block}
+  #stage{height:56vh}
+  aside{border-left:0;border-top:1px solid var(--line);padding:20px}
+  nav{position:sticky;bottom:0;padding:10px 12px}
+  #steps{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:4px}
+  #steps button{flex:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="stage">
+    <canvas id="cv" role="img" aria-label="행렬의 열벡터가 만드는 도형"></canvas>
+    <p id="hint"></p>
+  </div>
+  <aside>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <div id="eq" class="num"><span>det</span><div id="matrix"></div><span>=</span><span id="det"></span></div>
+    <p id="calc" class="num"></p>
+    <div class="tools">
+      <button id="hide" aria-pressed="false">답 가리기</button>
+      <button id="reset">처음 값으로</button>
+      <button id="theme" aria-pressed="false">어두운 화면</button>
+      <button id="full">전체 화면</button>
+    </div>
+  </aside>
+</main>
+<nav aria-label="장면 이동">
+  <button id="prev">이전</button>
+  <div id="steps"></div>
+  <button id="next">다음</button>
+</nav>
+<script>
+"use strict";
+/* 장면 추가·수정은 이 배열만 고치면 됩니다. m은 행 단위로 적은 행렬입니다. */
+const SCENES = [
+  {tab:"시작", title:"행렬식은 무엇을 재는 값일까?", m:[[1,0],[0,1]],
+   text:"행렬의 첫째 열은 파란 화살표, 둘째 열은 빨간 화살표입니다. 두 화살표가 만드는 정사각형의 넓이는 1이고, 행렬식도 1입니다."},
+  {tab:"늘이기", title:"가로 3배, 세로 2배로 늘이면", m:[[3,0],[0,2]],
+   text:"단위 정사각형이 3×2 직사각형으로 바뀝니다. 넓이가 6배가 되었고, 행렬식이 바로 그 배율입니다."},
+  {tab:"기울이기", title:"화살표가 기울어지면", m:[[3,1],[1,2]],
+   text:"이제 도형은 평행사변형입니다. 모양이 달라져도 행렬식은 여전히 그 넓이입니다. 화살표 끝을 끌어 확인해 보세요."},
+  {tab:"ad−bc", title:"왜 ad − bc일까?", m:[[3,1],[1,2]], dissect:true,
+   text:"평행사변형을 직사각형으로 감싼 뒤 바깥 조각을 뺍니다. 직사각형 두 개와 삼각형 두 쌍을 빼면 ad − bc만 남습니다."},
+  {tab:"밀기", title:"옆으로 밀어도 넓이는 그대로", m:[[2,3],[0,2]],
+   text:"둘째 열의 가로 성분을 바꿔 보세요. 밑변과 높이가 그대로이므로 아무리 밀어도 행렬식은 4입니다."},
+  {tab:"뒤집기", title:"행렬식이 음수라면?", m:[[1,3],[2,1]],
+   text:"기울인 행렬의 두 열을 서로 바꿨습니다. 넓이는 똑같이 5지만 파란 화살표에서 빨간 화살표로 도는 방향이 시계 방향으로 바뀌어 부호가 음수가 됩니다."},
+  {tab:"납작", title:"행렬식이 0이라면?", m:[[2,1],[4,2]],
+   text:"두 화살표가 한 직선 위에 놓여 넓이가 사라졌습니다. 평면이 직선으로 눌렸으니 원래대로 되돌릴 수 없고, 역행렬도 없습니다."},
+  {tab:"3차원", title:"3차원에서는 부피", m:[[1,0,0],[0,1,0],[0,0,1]],
+   text:"열이 세 개면 화살표도 세 개입니다. 세 화살표가 만드는 정육면체의 부피는 1이고, 행렬식도 1입니다."},
+  {tab:"평행육면체", title:"상자가 기울어지면", m:[[2,1,0],[-1,1,1],[0,0,2]],
+   text:"정육면체가 평행육면체로 바뀝니다. 부피는 6, 행렬식도 6입니다. 그림을 끌어 여러 방향에서 살펴보세요."},
+  {tab:"납작한 상자", title:"세 화살표가 한 평면에 놓이면", m:[[2,0,2],[0,2,2],[1,1,2]],
+   text:"셋째 열이 첫째 열과 둘째 열의 합입니다. 세 화살표가 한 평면에 놓여 부피가 0이 되고, 세 열은 일차종속입니다."}
+];
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+const LIMIT = 9;
+let idx = 0, M = [], shown = [], anim = null, drag = null, hidden = false;
+let az = -0.95, el = 0.42, view = null, raf = 0, last = 0, ease = 1, C = {};
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+const copy = m => m.map(r => r.slice());
+const clean = x => { const r = Math.round(x*100)/100; return Object.is(r,-0) ? 0 : r; };
+const fmt = x => String(clean(x)).replace("-", "−");
+const par = x => clean(x) < 0 ? "(" + fmt(x) + ")" : fmt(x);
+function det(m){
+  if (m.length === 2) return m[0][0]*m[1][1] - m[0][1]*m[1][0];
+  const [[a,b,c],[d,e,f],[g,h,i]] = m;
+  return a*(e*i-f*h) - b*(d*i-f*g) + c*(d*h-e*g);
+}
+const col = (m,j) => m.map(r => r[j]);
+const add = (...vs) => vs[0].map((_,i) => vs.reduce((s,v) => s+v[i], 0));
+
+/* ---------- 오른쪽 설명 ---------- */
+function buildMatrix(){
+  const n = M.length, box = $("matrix");
+  box.style.gridTemplateColumns = `repeat(${n},auto)`;
+  box.replaceChildren();
+  for (let i=0;i<n;i++) for (let j=0;j<n;j++){
+    const e = document.createElement("input");
+    e.type = "number"; e.step = "any"; e.min = -LIMIT; e.max = LIMIT;
+    e.style.color = `var(--v${j+1})`;
+    e.setAttribute("aria-label", `${i+1}행 ${j+1}열`);
+    e.addEventListener("input", () => {
+      const v = parseFloat(e.value);
+      if (!Number.isFinite(v)) return;
+      const next = copy(M); next[i][j] = Math.max(-LIMIT, Math.min(LIMIT, v));
+      go(next, 250);
+    });
+    e.addEventListener("blur", syncInputs);
+    box.append(e);
+  }
+  syncInputs();
+}
+function syncInputs(){
+  const n = M.length;
+  [...$("matrix").children].forEach((e,k) => {
+    if (e !== document.activeElement) e.value = clean(M[Math.floor(k/n)][k%n]);
+  });
+}
+function canDissect(m){
+  return SCENES[idx].dissect && m.length === 2 && m.flat().every(x => x >= 0) && det(m) > 1e-6;
+}
+function updatePanel(){
+  const D = det(M);
+  $("det").textContent = hidden ? "?" : fmt(D);
+  $("det").style.color = Math.abs(D) < 1e-9 ? "var(--ink)" : D > 0 ? "var(--postext)" : "var(--neg)";
+  let s;
+  if (hidden) s = "그림을 보고 값을 먼저 예상해 보세요.";
+  else if (M.length === 2){
+    const [[a,b],[c,d]] = M;
+    s = `${par(a)}·${par(d)} − ${par(b)}·${par(c)} = ${fmt(D)}`;
+    if (SCENES[idx].dissect) s = canDissect(M)
+      ? `(${fmt(a)}+${fmt(b)})(${fmt(c)}+${fmt(d)}) − 2·${fmt(b)}·${fmt(c)} − ${fmt(a)}·${fmt(c)} − ${fmt(b)}·${fmt(d)} = ${fmt(D)}`
+      : "이 조각 그림은 네 수가 모두 0 이상이고 행렬식이 양수일 때 그려집니다.";
+  } else {
+    const [[a,b,c],[d,e,f],[g,h,i]] = M;
+    s = `${par(a)}·${par(e*i-f*h)} − ${par(b)}·${par(d*i-f*g)} + ${par(c)}·${par(d*h-e*g)} = ${fmt(D)}`;
+  }
+  $("calc").textContent = s;
+}
+
+/* ---------- 장면과 움직임 ---------- */
+function go(target, ms){
+  M = target; updatePanel();
+  if (still.matches || !ms){ shown = copy(M); anim = null; }
+  else anim = {from:copy(shown), t0:performance.now(), ms};
+  draw();
+}
+function setScene(k, instant){
+  idx = Math.max(0, Math.min(SCENES.length-1, k));
+  const s = SCENES[idx], n = s.m.length;
+  if (shown.length !== n){           // 차원이 바뀌면 단위 도형에서 시작
+    shown = s.m.map((r,i) => r.map((_,j) => +(i===j))); view = null;
+  }
+  M = copy(s.m);
+  $("title").textContent = s.title; $("text").textContent = s.text;
+  $("hint").textContent = n === 2 ? "화살표 끝을 끌면 행렬이 바뀝니다" : "그림을 끌면 돌아갑니다";
+  buildMatrix();
+  [...$("steps").children].forEach((b,i) => {
+    b.setAttribute("aria-pressed", i === idx);
+    if (i === idx) b.scrollIntoView({block:"nearest", inline:"center"});
+  });
+  $("prev").disabled = idx === 0; $("next").disabled = idx === SCENES.length-1;
+  history.replaceState(null, "", "#" + (idx+1));
+  go(M, instant ? 0 : 1400);
+}
+function draw(){ if (!raf) raf = requestAnimationFrame(frame); }
+function frame(now){
+  raf = 0;
+  ease = 1 - Math.exp(-Math.max(now-last, 16)/130); last = now;   // 프레임 속도와 무관하게 같은 빠르기
+  let more = false;
+  if (anim){
+    const t = Math.max(0, Math.min(1, (now-anim.t0)/anim.ms)), k = t*t*(3-2*t);
+    shown = M.map((r,i) => r.map((x,j) => anim.from[i][j] + (x-anim.from[i][j])*k));
+    if (t < 1) more = true; else { shown = copy(M); anim = null; }
+  }
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)){
+    cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  }
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  ctx.lineJoin = "round";
+  if ((shown.length === 2 ? draw2 : draw3)(W,H)) more = true;
+  if (more) draw();
+}
+/* 도형이 화면에 들어오도록 배율과 중심을 부드럽게 맞춘다 */
+function fit(pts, W, H, minSpan){
+  if (drag && drag.kind === "tip" && view) return false;
+  const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]);
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const goal = {s:Math.min(W*0.72/Math.max(x1-x0,minSpan), H*0.72/Math.max(y1-y0,minSpan)), x:(x0+x1)/2, y:(y0+y1)/2};
+  if (!view || still.matches){ view = goal; return false; }
+  let far = false;
+  for (const k of ["s","x","y"]){
+    const d = goal[k]-view[k];
+    if (Math.abs(d) > (k==="s" ? 0.2 : 0.004)){ view[k] += d*ease; far = true; } else view[k] = goal[k];
+  }
+  return far;
+}
+
+/* ---------- 그리기 도구 ---------- */
+function readColors(){
+  const s = getComputedStyle(document.documentElement);
+  for (const k of ["bg","ink","sub","grid","axis","warp","v1","v2","v3","pos","neg"]) C[k] = s.getPropertyValue("--"+k).trim();
+}
+function line(p,q,color,w=1,dash=[]){
+  ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q);
+  ctx.strokeStyle=color; ctx.lineWidth=w; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+}
+function poly(ps,fill,alpha,stroke,w=2){
+  ctx.beginPath(); ps.forEach((p,i)=> i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath();
+  if (fill){ ctx.globalAlpha=alpha; ctx.fillStyle=fill; ctx.fill(); ctx.globalAlpha=1; }
+  if (stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=w; ctx.stroke(); }
+}
+function arrow(p,q,color){
+  const L = Math.hypot(q[0]-p[0], q[1]-p[1]); if (L < 2) return;
+  const u=[(q[0]-p[0])/L,(q[1]-p[1])/L], h=Math.min(20,L*0.6), b=[q[0]-u[0]*h,q[1]-u[1]*h];
+  line(p,b,color,5);
+  poly([q,[b[0]-u[1]*h*.45,b[1]+u[0]*h*.45],[b[0]+u[1]*h*.45,b[1]-u[0]*h*.45]],color,1);
+}
+function label(t,p,color,size=20,weight=600){
+  ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif`;
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.strokeStyle=C.bg; ctx.lineWidth=6; ctx.strokeText(t,...p);
+  ctx.fillStyle=color; ctx.fillText(t,...p);
+}
+const vecText = v => "(" + v.map(fmt).join(", ") + ")";
+function sizeText(name,D){
+  if (hidden) return name + " ?";
+  return name + " " + fmt(Math.abs(D));
+}
+
+/* ---------- 2차원 ---------- */
+function draw2(W,H){
+  const m = shown, a = col(m,0), b = col(m,1), s = add(a,b), D = det(m);
+  const far = fit([[0,0],a,b,s], W, H, 3.2);
+  const P = ([x,y]) => [W/2+(x-view.x)*view.s, H/2-(y-view.y)*view.s];
+  const xa=view.x-W/2/view.s, xb=view.x+W/2/view.s, ya=view.y-H/2/view.s, yb=view.y+H/2/view.s;
+  for (let x=Math.ceil(xa);x<=xb;x++) line(P([x,ya]),P([x,yb]), x?C.grid:C.axis, x?1:1.5);
+  for (let y=Math.ceil(ya);y<=yb;y++) line(P([xa,y]),P([xb,y]), y?C.grid:C.axis, y?1:1.5);
+  const cut = canDissect(m);
+  if (!cut) for (let k=-12;k<=12;k++){            // 변환된 격자
+    const R=40, f=(v,w)=>line(P([v[0]*k-w[0]*R,v[1]*k-w[1]*R]),P([v[0]*k+w[0]*R,v[1]*k+w[1]*R]),C.warp,1);
+    f(a,b); f(b,a);
+  }
+  const color = D >= 0 ? C.pos : C.neg;
+  poly([[0,0],a,s,b].map(P), color, .32, color, 2.5);
+  if (cut) dissect(P,a,b,s);
+  arrow(P([0,0]),P(a),C.v1); arrow(P([0,0]),P(b),C.v2);
+  if (!cut && Math.abs(D) > 0.05) turnMark(P([0,0]),a,b,color);
+  poly(circle(P([0,0]),5),C.ink,1);
+  for (const [v,c] of [[a,C.v1],[b,C.v2]]){
+    const p=P(v), L=Math.hypot(...v)||1;
+    poly(circle(p,7),C.bg,1,c,3);
+    if (!cut) label(vecText(v),[p[0]+v[0]/L*44, p[1]-v[1]/L*30],c,18);
+  }
+  const mid = P([s[0]/2,s[1]/2]);
+  if (Math.abs(D) < 0.05) mid[0] += 110;
+  label(sizeText("넓이",D), mid, C.ink, 24, 700);
+  return far;
+}
+const circle = (p,r) => Array.from({length:24},(_,i)=>[p[0]+r*Math.cos(i*Math.PI/12),p[1]+r*Math.sin(i*Math.PI/12)]);
+function turnMark(o,a,b,color){                   // a에서 b로 도는 방향
+  const r = Math.min(46, .4*view.s*Math.min(Math.hypot(...a),Math.hypot(...b)));
+  if (r < 14) return;
+  const t0=Math.atan2(a[1],a[0]); let d=Math.atan2(b[1],b[0])-t0;
+  if (d>Math.PI) d-=2*Math.PI; if (d<-Math.PI) d+=2*Math.PI;
+  const at=(t,q=r)=>[o[0]+q*Math.cos(t),o[1]-q*Math.sin(t)];
+  ctx.beginPath(); ctx.arc(o[0],o[1],r,-t0,-(t0+d),d>0); ctx.strokeStyle=C.ink; ctx.lineWidth=2.5; ctx.stroke();
+  const back = t0+d-Math.sign(d)*Math.min(Math.abs(d)*.6, 10/r);
+  poly([at(t0+d),at(back,r+6),at(back,r-6)],C.ink,1);
+}
+function dissect(P,[a,c],[b,d],[X,Y]){
+  const part=(ps,color,t)=>{
+    poly(ps.map(P),color,.16,C.sub,1.2);
+    const n=ps.length, g=[ps.reduce((s,p)=>s+p[0],0)/n, ps.reduce((s,p)=>s+p[1],0)/n];
+    label(t,P(g),C.ink,17);
+  };
+  if (a*c>0){ part([[0,0],[a,0],[a,c]],C.v1,"ac/2"); part([[b,d],[b,Y],[X,Y]],C.v1,"ac/2"); }
+  if (b*d>0){ part([[a,c],[X,c],[X,Y]],C.v2,"bd/2"); part([[0,0],[0,d],[b,d]],C.v2,"bd/2"); }
+  if (b*c>0){ part([[a,0],[X,0],[X,c],[a,c]],C.v3,"bc"); part([[0,d],[b,d],[b,Y],[0,Y]],C.v3,"bc"); }
+  const [bx,by]=P([X/2,0]), [lx,ly]=P([0,Y/2]);
+  label(`a+b = ${fmt(X)}`,[bx,by+28],C.sub,17); label(`c+d = ${fmt(Y)}`,[lx-52,ly],C.sub,17);
+}
+
+/* ---------- 3차원 (z축이 위) ---------- */
+function rot([x,y,z]){
+  const u=x*Math.cos(az)-y*Math.sin(az), w=x*Math.sin(az)+y*Math.cos(az);
+  return [u, z*Math.cos(el)+w*Math.sin(el), w*Math.cos(el)-z*Math.sin(el)];   // 오른쪽, 위, 깊이
+}
+function draw3(W,H){
+  const m=shown, a=col(m,0), b=col(m,1), c=col(m,2), O=[0,0,0], D=det(m);
+  const corners=[O,a,b,c,add(a,b),add(a,c),add(b,c),add(a,b,c)];
+  const far = fit(corners.map(rot), W, H, 2.6);
+  const P = v => { const r=rot(v); return [W/2+(r[0]-view.x)*view.s, H/2-(r[1]-view.y)*view.s]; };
+  for (let k=-4;k<=4;k++){ line(P([k,-4,0]),P([k,4,0]),k?C.grid:C.axis,k?1:1.5); line(P([-4,k,0]),P([4,k,0]),k?C.grid:C.axis,k?1:1.5); }
+  line(P([0,0,0]),P([0,0,4]),C.axis,1.5);
+  ["x","y","z"].forEach((t,i)=>{ const v=[0,0,0]; v[i]=4.3; label(t,P(v),C.sub,17); });
+  const color = D >= 0 ? C.pos : C.neg;
+  const faces=[];
+  for (const [u,v,w] of [[a,b,c],[a,c,b],[b,c,a]]) for (const o of [O,w]) faces.push([o,add(o,u),add(o,u,v),add(o,v)]);
+  const depth=f=>f.reduce((s,p)=>s+rot(p)[2],0);
+  faces.sort((f,g)=>depth(g)-depth(f)).forEach(f=>poly(f.map(P),color,.17,color,2));
+  [[a,C.v1],[b,C.v2],[c,C.v3]].map(([v,k])=>({v,k,d:rot(v)[2]})).sort((p,q)=>q.d-p.d).forEach(({v,k})=>{
+    arrow(P(O),P(v),k);
+    const o=P(O), p=P(v), L=Math.hypot(p[0]-o[0],p[1]-o[1])||1;
+    label(vecText(v),[p[0]+(p[0]-o[0])/L*48,p[1]+(p[1]-o[1])/L*26],k,18);
+  });
+  poly(circle(P(O),5),C.ink,1);
+  const mid = P(add(a,b,c).map(x=>x/2));
+  if (Math.abs(D) < 0.05) mid[1] += 60;          // 납작하면 화살표 이름과 겹치지 않게
+  label(sizeText("부피",D), mid, C.ink, 24, 700);
+  return far;
+}
+
+/* ---------- 조작 ---------- */
+cv.addEventListener("pointerdown", e => {
+  const x=e.offsetX, y=e.offsetY;
+  if (M.length === 3) drag={kind:"orbit",x,y};
+  else {
+    const W=cv.clientWidth, H=cv.clientHeight;
+    const ds=[0,1].map(j=>{const v=col(shown,j); return Math.hypot(W/2+(v[0]-view.x)*view.s-x, H/2-(v[1]-view.y)*view.s-y);});
+    const j = ds[1] < ds[0] ? 1 : 0;
+    if (ds[j] > 40) return;
+    if (document.activeElement) document.activeElement.blur();
+    drag={kind:"tip",j};
+  }
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", e => {
+  if (!drag) return;
+  if (drag.kind === "orbit"){
+    az += (e.offsetX-drag.x)*.01; el = Math.max(-.2, Math.min(1.45, el+(e.offsetY-drag.y)*.01));
+    drag.x=e.offsetX; drag.y=e.offsetY; draw(); return;
+  }
+  const snap = v => Math.max(-LIMIT, Math.min(LIMIT, Math.round(v*2)/2));
+  const next = copy(M);
+  next[0][drag.j] = snap(view.x+(e.offsetX-cv.clientWidth/2)/view.s);
+  next[1][drag.j] = snap(view.y-(e.offsetY-cv.clientHeight/2)/view.s);
+  go(next, 0); syncInputs();
+});
+for (const t of ["pointerup","pointercancel"]) cv.addEventListener(t, () => { drag=null; draw(); });
+
+SCENES.forEach((s,i)=>{ const b=document.createElement("button"); b.textContent=s.tab; b.onclick=()=>setScene(i); $("steps").append(b); });
+$("prev").onclick = () => setScene(idx-1);
+$("next").onclick = () => setScene(idx+1);
+$("reset").onclick = () => { go(copy(SCENES[idx].m), 500); syncInputs(); };
+function toggleHide(){ hidden=!hidden; $("hide").setAttribute("aria-pressed",hidden); $("hide").textContent=hidden?"답 보기":"답 가리기"; updatePanel(); draw(); }
+$("hide").onclick = toggleHide;
+$("theme").onclick = () => {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("theme").setAttribute("aria-pressed", dark); readColors(); draw();
+};
+if (!document.documentElement.requestFullscreen) $("full").hidden = true;
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown"){ e.preventDefault(); if (idx < SCENES.length-1) setScene(idx+1); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp"){ e.preventDefault(); if (idx > 0) setScene(idx-1); }
+  else if (e.key.toLowerCase() === "h" || e.key === "ㅗ") toggleHide();
+});
+new ResizeObserver(draw).observe(cv);
+readColors();
+setScene((parseInt(location.hash.slice(1),10) || 1) - 1, true);
+</script>
+</body>
+</html>

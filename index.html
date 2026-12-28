@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>행렬식은 넓이다</title>
+<title>행렬식: 부호 있는 넓이와 부피</title>
 <meta name="description" content="행렬식을 넓이와 부피로 이해하는 수업용 시각화">
 <style>
 :root{
@@ -38,7 +38,7 @@ aside{background:var(--panel);border-left:1px solid var(--line);padding:28px;ove
 h1{font-size:clamp(25px,2.3vw,36px);line-height:1.3;margin:0;text-wrap:balance}
 #home{color:var(--sub);font-size:15px;align-self:flex-start;margin-bottom:-8px}
 #text{margin:0;font-size:clamp(17px,1.35vw,21px)}
-.num{font-family:"STIX Two Text","Times New Roman",serif;font-variant-numeric:tabular-nums}
+.num{font-family:"STIX Two Text","Times New Roman","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",serif;font-variant-numeric:tabular-nums}
 #eq{display:flex;align-items:center;gap:10px;font-size:clamp(25px,2.2vw,36px)}
 #eq>*{flex:none}
 #matrix{display:grid;gap:4px;padding:4px 8px;border:solid var(--ink);border-width:0 2px;border-radius:12px}
@@ -47,7 +47,7 @@ h1{font-size:clamp(25px,2.3vw,36px);line-height:1.3;margin:0;text-wrap:balance}
 #matrix input:hover{border-color:var(--line)}
 #matrix input::-webkit-inner-spin-button{display:none}
 #det{font-weight:700}
-#calc{margin:0;font-size:clamp(17px,1.3vw,21px);color:var(--sub);overflow-wrap:anywhere}
+#calc{margin:0;font-size:clamp(17px,1.3vw,21px);color:var(--ink);overflow-wrap:anywhere;white-space:pre-line}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
 nav{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--panel);border-top:1px solid var(--line)}
 #steps{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
@@ -95,25 +95,25 @@ nav{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--
 /* 장면 추가·수정은 이 배열만 고치면 됩니다. m은 행 단위로 적은 행렬입니다. */
 const SCENES = [
   {tab:"시작", title:"행렬식은 무엇을 재는 값일까?", m:[[1,0],[0,1]],
-   text:"행렬의 첫째 열은 파란 화살표, 둘째 열은 빨간 화살표입니다. 두 화살표가 만드는 정사각형의 넓이는 1이고, 행렬식도 1입니다."},
+   text:"행렬의 첫째 열벡터는 파란 화살표, 둘째 열벡터는 빨간 화살표입니다. 두 열벡터를 이웃한 두 변으로 하는 정사각형의 넓이는 1이고, 행렬식도 1입니다."},
   {tab:"늘이기", title:"가로 3배, 세로 2배로 늘이면", m:[[3,0],[0,2]],
-   text:"단위 정사각형이 3×2 직사각형으로 바뀝니다. 넓이가 6배가 되었고, 행렬식이 바로 그 배율입니다."},
-  {tab:"기울이기", title:"화살표가 기울어지면", m:[[3,1],[1,2]],
-   text:"이제 도형은 평행사변형입니다. 모양이 달라져도 행렬식은 여전히 그 넓이입니다. 화살표 끝을 끌어 확인해 보세요."},
-  {tab:"ad−bc", title:"왜 ad − bc일까?", m:[[3,1],[1,2]], dissect:true,
-   text:"평행사변형을 직사각형으로 감싼 뒤 바깥 조각을 뺍니다. 직사각형 두 개와 삼각형 두 쌍을 빼면 ad − bc만 남습니다."},
-  {tab:"밀기", title:"옆으로 밀어도 넓이는 그대로", m:[[2,3],[0,2]],
-   text:"둘째 열의 가로 성분을 바꿔 보세요. 밑변과 높이가 그대로이므로 아무리 밀어도 행렬식은 4입니다."},
-  {tab:"뒤집기", title:"행렬식이 음수라면?", m:[[1,3],[2,1]],
-   text:"기울인 행렬의 두 열을 서로 바꿨습니다. 넓이는 똑같이 5지만 파란 화살표에서 빨간 화살표로 도는 방향이 시계 방향으로 바뀌어 부호가 음수가 됩니다."},
-  {tab:"납작", title:"행렬식이 0이라면?", m:[[2,1],[4,2]],
-   text:"두 화살표가 한 직선 위에 놓여 넓이가 사라졌습니다. 평면이 직선으로 눌렸으니 원래대로 되돌릴 수 없고, 역행렬도 없습니다."},
+   text:"이 행렬이 나타내는 선형변환은 단위정사각형을 가로 3, 세로 2인 직사각형으로 옮깁니다. 어떤 도형이든 넓이가 6배가 되며, 이 배율이 행렬식입니다."},
+  {tab:"기울이기", title:"두 열벡터가 기울어지면", m:[[3,1],[1,2]],
+   text:"이제 도형은 평행사변형이고, 행렬식은 그 넓이와 같은 5입니다. 벡터의 끝을 끌어 보면서 행렬식이 음수가 되는 경우도 찾아보세요."},
+  {tab:"ad−bc", title:"왜 ad\u00a0−\u00a0bc일까?", m:[[3,1],[1,2]], dissect:true,
+   text:"가로 a+b, 세로 c+d인 직사각형에서 작은 직사각형 두 개와 직각삼각형 두 쌍을 빼면 평행사변형의 넓이 ad\u00a0−\u00a0bc가 남습니다. 네 성분이 0 이상이고 행렬식이 양수인 경우의 그림입니다."},
+  {tab:"층밀림", title:"옆으로 밀어도 넓이는 그대로", m:[[2,3],[0,2]], from:[[2,0],[0,2]], shear:true,
+   text:"빨간 벡터의 x성분만 바꿔 보세요. 이렇게 옆으로 미는 층밀림변환(전단변환)에서는 밑변과 높이가 그대로이므로 행렬식은 항상 4입니다."},
+  {tab:"부호", title:"행렬식이 음수라면?", m:[[1,3],[2,1]], from:[[3,1],[1,2]],
+   text:"'기울이기' 장면의 두 열을 서로 바꿨습니다. 넓이는 그대로 5지만, 파란 벡터에서 빨간 벡터로 도는 방향이 시계 방향이 되어 행렬식은 −5입니다. 즉, 행렬식은 부호 있는 넓이입니다."},
+  {tab:"넓이 0", title:"행렬식이 0이라면?", m:[[2,1],[4,2]],
+   text:"두 열벡터가 일차종속이면 한 직선 위에 놓여 넓이가 0입니다. 이때 선형변환은 평면 전체를 이 직선 위로 옮기므로 되돌릴 수 없고, 역행렬이 없습니다."},
   {tab:"3차원", title:"3차원에서는 부피", m:[[1,0,0],[0,1,0],[0,0,1]],
-   text:"열이 세 개면 화살표도 세 개입니다. 세 화살표가 만드는 정육면체의 부피는 1이고, 행렬식도 1입니다."},
-  {tab:"평행육면체", title:"상자가 기울어지면", m:[[2,1,0],[-1,1,1],[0,0,2]],
-   text:"정육면체가 평행육면체로 바뀝니다. 부피는 6, 행렬식도 6입니다. 화살표 끝을 끌어 상자를 바꾸고, 빈 곳을 끌어 돌려 보세요."},
-  {tab:"납작한 상자", title:"세 화살표가 한 평면에 놓이면", m:[[2,0,2],[0,2,2],[1,1,2]],
-   text:"셋째 열이 첫째 열과 둘째 열의 합입니다. 세 화살표가 한 평면에 놓여 부피가 0이 되고, 세 열은 일차종속입니다."}
+   text:"3×3 행렬의 행렬식은 넓이 대신 부피를 나타냅니다. 세 열벡터를 모서리로 하는 정육면체의 부피는 1이고, 행렬식도 1입니다."},
+  {tab:"평행육면체", title:"세 열벡터가 기울어지면", m:[[2,1,0],[-1,1,1],[0,0,2]],
+   text:"정육면체가 평행육면체로 바뀌고, 부피와 행렬식은 모두 6입니다. 부피는 행렬식의 절댓값이며, 세 열벡터가 차례로 왼손 좌표계를 이루면 행렬식은 음수입니다."},
+  {tab:"부피 0", title:"세 열벡터가 한 평면에 놓이면", m:[[2,0,2],[0,2,2],[1,1,2]],
+   text:"셋째 열이 첫째 열과 둘째 열의 합이므로 세 열벡터는 일차종속입니다. 세 벡터가 한 평면에 놓여 부피가 0이고, 역행렬이 없습니다. 빈 곳을 끌어 돌려 확인해 보세요."}
 ];
 
 const $ = id => document.getElementById(id);
@@ -142,11 +142,11 @@ function buildMatrix(){
   box.replaceChildren();
   for (let i=0;i<n;i++) for (let j=0;j<n;j++){
     const e = document.createElement("input");
-    e.type = "number"; e.step = "any"; e.min = -LIMIT; e.max = LIMIT;
+    e.type = "text"; e.autocomplete = "off";
     e.style.color = `var(--v${j+1})`;
     e.setAttribute("aria-label", `${i+1}행 ${j+1}열`);
     e.addEventListener("input", () => {
-      const v = parseFloat(e.value);
+      const v = parseFloat(e.value.replace("−","-"));
       if (!Number.isFinite(v)) return;
       const next = copy(M); next[i][j] = Math.max(-LIMIT, Math.min(LIMIT, v));
       go(next, 250);
@@ -159,7 +159,7 @@ function buildMatrix(){
 function syncInputs(){
   const n = M.length;
   [...$("matrix").children].forEach((e,k) => {
-    if (e !== document.activeElement) e.value = clean(M[Math.floor(k/n)][k%n]);
+    if (e !== document.activeElement) e.value = fmt(M[Math.floor(k/n)][k%n]);
   });
 }
 function canDissect(m){
@@ -168,18 +168,19 @@ function canDissect(m){
 function updatePanel(){
   const D = det(M);
   $("det").textContent = hidden ? "?" : fmt(D);
-  $("det").style.color = Math.abs(D) < 1e-9 ? "var(--ink)" : D > 0 ? "var(--postext)" : "var(--neg)";
+  $("text").style.visibility = hidden ? "hidden" : "";          // 본문에도 답이 있으므로 함께 가린다
+  $("det").style.color = hidden || Math.abs(D) < 1e-9 ? "var(--ink)" : D > 0 ? "var(--postext)" : "var(--neg)";
   let s;
   if (hidden) s = "그림을 보고 값을 먼저 예상해 보세요.";
   else if (M.length === 2){
     const [[a,b],[c,d]] = M;
     s = `${par(a)}·${par(d)} − ${par(b)}·${par(c)} = ${fmt(D)}`;
     if (SCENES[idx].dissect) s = canDissect(M)
-      ? `(${fmt(a)}+${fmt(b)})(${fmt(c)}+${fmt(d)}) − 2·${fmt(b)}·${fmt(c)} − ${fmt(a)}·${fmt(c)} − ${fmt(b)}·${fmt(d)} = ${fmt(D)}`
-      : "이 조각 그림은 네 수가 모두 0 이상이고 행렬식이 양수일 때 그려집니다.";
+      ? `첫째 행 (a, b) = (${fmt(a)}, ${fmt(b)}), 둘째 행 (c, d) = (${fmt(c)}, ${fmt(d)})\n(a+b)(c+d) − 2bc − ac − bd = ad − bc\n(${fmt(a)}+${fmt(b)})(${fmt(c)}+${fmt(d)}) − 2·${fmt(b)}·${fmt(c)} − ${fmt(a)}·${fmt(c)} − ${fmt(b)}·${fmt(d)} = ${fmt(D)}`
+      : "이 조각 그림은 네 성분이 모두 0 이상이고 행렬식이 양수일 때 그려집니다.";
   } else {
     const [[a,b,c],[d,e,f],[g,h,i]] = M;
-    s = `${par(a)}·${par(e*i-f*h)} − ${par(b)}·${par(d*i-f*g)} + ${par(c)}·${par(d*h-e*g)} = ${fmt(D)}`;
+    s = `첫째 행에 대한 여인수 전개\n${par(a)}(${par(e)}·${par(i)} − ${par(f)}·${par(h)}) − ${par(b)}(${par(d)}·${par(i)} − ${par(f)}·${par(g)}) + ${par(c)}(${par(d)}·${par(h)} − ${par(e)}·${par(g)})\n= ${fmt(D)}`;
   }
   $("calc").textContent = s;
 }
@@ -197,9 +198,10 @@ function setScene(k, instant){
   if (shown.length !== n){           // 차원이 바뀌면 단위 도형에서 시작
     shown = s.m.map((r,i) => r.map((_,j) => +(i===j))); view = null;
   }
+  if (s.from) shown = copy(s.from);
   M = copy(s.m);
-  $("title").textContent = s.title; $("text").textContent = s.text;
-  $("hint").textContent = n === 2 ? "화살표 끝을 끌면 행렬이 바뀝니다" : hint3();
+  $("title").textContent = s.title; $("text").textContent = s.text.replace(/ ([=≠≥≤<×→±↦]) /g,"\u00a0$1\u00a0");
+  $("hint").textContent = n === 2 ? "벡터의 끝을 끌면 행렬이 바뀝니다" : hint3();
   $("lift").hidden = n === 2;
   buildMatrix();
   [...$("steps").children].forEach((b,i) => {
@@ -258,10 +260,10 @@ function poly(ps,fill,alpha,stroke,w=2){
   if (fill){ ctx.globalAlpha=alpha; ctx.fillStyle=fill; ctx.fill(); ctx.globalAlpha=1; }
   if (stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=w; ctx.stroke(); }
 }
-function arrow(p,q,color){
+function arrow(p,q,color,w=5){
   const L = Math.hypot(q[0]-p[0], q[1]-p[1]); if (L < 2) return;
-  const u=[(q[0]-p[0])/L,(q[1]-p[1])/L], h=Math.min(20,L*0.6), b=[q[0]-u[0]*h,q[1]-u[1]*h];
-  line(p,b,color,5);
+  const u=[(q[0]-p[0])/L,(q[1]-p[1])/L], h=Math.min(w*2+10,L*0.6), b=[q[0]-u[0]*h,q[1]-u[1]*h];
+  line(p,b,color,w);
   poly([q,[b[0]-u[1]*h*.45,b[1]+u[0]*h*.45],[b[0]+u[1]*h*.45,b[1]-u[0]*h*.45]],color,1);
 }
 function label(t,p,color,size=20,weight=600){
@@ -289,16 +291,23 @@ function draw2(W,H){
     const R=40, f=(v,w)=>line(P([v[0]*k-w[0]*R,v[1]*k-w[1]*R]),P([v[0]*k+w[0]*R,v[1]*k+w[1]*R]),C.warp,1);
     f(a,b); f(b,a);
   }
-  const color = D >= 0 ? C.pos : C.neg;
+  const color = hidden ? C.axis : D >= 0 ? C.pos : C.neg;
   poly([[0,0],a,s,b].map(P), color, .32, color, 2.5);
   if (cut) dissect(P,a,b,s);
-  arrow(P([0,0]),P(a),C.v1); arrow(P([0,0]),P(b),C.v2);
+  if (SCENES[idx].shear && Math.abs(a[1])<1e-9 && Math.abs(D)>.05){   // 밀기 전 도형과 밑변, 높이
+    const q=[[0,0],[a[0],0],[a[0],b[1]],[0,b[1]]].map(P); q.forEach((p,i)=>line(p,q[(i+1)%4],C.sub,1.5,[6,5]));
+    line(P(b),P([b[0],0]),C.sub,1.5,[6,5]);
+    const h=P([b[0],b[1]/4]), g=P([a[0]/2,0]);
+    label(`높이 ${fmt(Math.abs(b[1]))}`,[h[0]+36,h[1]],C.sub,17); label(`밑변 ${fmt(Math.abs(a[0]))}`,[g[0],g[1]+24],C.sub,17);
+  }
+  const flat = Math.abs(D) < .05;                 // 겹칠 때는 긴 벡터를 굵게 밑에 깐다
+  [[a,C.v1],[b,C.v2]].sort((p,q)=>flat?Math.hypot(...q[0])-Math.hypot(...p[0]):0).forEach(([v,c],i)=>arrow(P([0,0]),P(v),c,flat&&!i?12:5));
   if (!cut && Math.abs(D) > 0.05) turnMark(P([0,0]),a,b,color);
   poly(circle(P([0,0]),5),C.ink,1);
   for (const [v,c] of [[a,C.v1],[b,C.v2]]){
     const p=P(v), L=Math.hypot(...v)||1;
     poly(circle(p,7),C.bg,1,c,3);
-    if (!cut) label(vecText(v),[p[0]+v[0]/L*44, p[1]-v[1]/L*30],c,18);
+    if (!cut) label(vecText(v),flat?[p[0]-v[1]/L*46,p[1]-v[0]/L*46]:[p[0]+v[0]/L*44,p[1]-v[1]/L*30],c,18);
   }
   const mid = P([s[0]/2,s[1]/2]);
   if (Math.abs(D) < 0.05) mid[0] += 110;
@@ -334,6 +343,17 @@ function rot([x,y,z]){
   const u=x*Math.cos(az)-y*Math.sin(az), w=x*Math.sin(az)+y*Math.cos(az);
   return [u, z*Math.cos(el)+w*Math.sin(el), w*Math.cos(el)-z*Math.sin(el)];   // 오른쪽, 위, 깊이
 }
+/* 좌표축 이름을 화면 안의 가장 먼 곳에 적는다 */
+function axisNames(P,W,H){
+  const o=P([0,0,0]);
+  ["x","y","z"].forEach((n,i)=>{
+    for (let t=4.3;t>.5;t-=.1){
+      const v=[0,0,0]; v[i]=t; const p=P(v), L=Math.hypot(p[0]-o[0],p[1]-o[1])||1;
+      const q=[p[0]-(p[1]-o[1])/L*15,p[1]+(p[0]-o[0])/L*15];
+      if (q[0]>24&&q[0]<W-24&&q[1]>24&&q[1]<H-52){ label(n,q,C.sub,17); return; }
+    }
+  });
+}
 function draw3(W,H){
   const m=shown, a=col(m,0), b=col(m,1), c=col(m,2), O=[0,0,0], D=det(m);
   const corners=[O,a,b,c,add(a,b),add(a,c),add(b,c),add(a,b,c)];
@@ -341,8 +361,8 @@ function draw3(W,H){
   const P = v => { const r=rot(v); return [W/2+(r[0]-view.x)*view.s, H/2-(r[1]-view.y)*view.s]; };
   for (let k=-4;k<=4;k++){ line(P([k,-4,0]),P([k,4,0]),k?C.grid:C.axis,k?1:1.5); line(P([-4,k,0]),P([4,k,0]),k?C.grid:C.axis,k?1:1.5); }
   line(P([0,0,0]),P([0,0,4]),C.axis,1.5);
-  ["x","y","z"].forEach((t,i)=>{ const v=[0,0,0]; v[i]=4.3; label(t,P(v),C.sub,17); });
-  const color = D >= 0 ? C.pos : C.neg;
+  axisNames(P,W,H);
+  const color = hidden ? C.axis : D >= 0 ? C.pos : C.neg;
   const faces=[];
   for (const [u,v,w] of [[a,b,c],[a,c,b],[b,c,a]]) for (const o of [O,w]) faces.push([o,add(o,u),add(o,u,v),add(o,v)]);
   const depth=f=>f.reduce((s,p)=>s+rot(p)[2],0);
@@ -363,7 +383,7 @@ function draw3(W,H){
 }
 
 /* ---------- 조작 ---------- */
-const hint3 = () => (lift ? "화살표 끝을 끌면 위아래(z)로 움직입니다" : "화살표 끝을 끌면 x, y가 바뀝니다 (Shift: 높이)") + " · 빈 곳을 끌면 돌아갑니다";
+const hint3 = () => (lift ? "벡터의 끝을 끌면 위아래(z)로 움직입니다" : "벡터의 끝을 끌면 x, y가 바뀝니다 (Shift: 높이)") + " · 빈 곳을 끌면 돌아갑니다";
 const snap = v => Math.max(-LIMIT, Math.min(LIMIT, Math.round(v*2)/2));
 /* 화면에서 끈 거리를 바닥 평면(x, y) 또는 높이(z)의 변화로 바꾼다 */
 function move3(v, dx, dy, up){
@@ -401,7 +421,7 @@ cv.addEventListener("pointermove", e => {
     go(next, 0); syncInputs(); return;
   }
   next[0][drag.j] = snap(view.x+(e.offsetX-cv.clientWidth/2)/view.s);
-  next[1][drag.j] = snap(view.y-(e.offsetY-cv.clientHeight/2)/view.s);
+  if (!(SCENES[idx].shear && drag.j === 1)) next[1][drag.j] = snap(view.y-(e.offsetY-cv.clientHeight/2)/view.s);
   go(next, 0); syncInputs();
 });
 for (const t of ["pointerup","pointercancel"]) cv.addEventListener(t, () => { drag=null; draw(); });
